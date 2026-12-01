@@ -20,6 +20,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import android.content.Context
 import androidx.compose.ui.unit.dp
 import pe.edu.upc.safelab.boundedcontext.identityaccess.data.repository.LocalIdentityAccessRepository
 import pe.edu.upc.safelab.shared.infrastructure.data.MultiTenantStore
@@ -44,7 +46,14 @@ import pe.edu.upc.safelab.shared.presentation.layouts.AppShell
 fun SafeLabApp(isDarkTheme: Boolean, onThemeToggle: () -> Unit) {
     var user by remember { mutableStateOf<AuthenticatedUser?>(null) }
     val apiScope = rememberCoroutineScope()
-    var language by rememberSaveable { mutableStateOf("EN") }
+    val context = LocalContext.current
+    val preferences = remember(context) { context.getSharedPreferences("safelab_ui_preferences", Context.MODE_PRIVATE) }
+    var language by rememberSaveable { mutableStateOf(preferences.getString("language", "EN") ?: "EN") }
+    val toggleLanguage = {
+        language = if (language == "EN") "ES" else "EN"
+        preferences.edit().putString("language", language).apply()
+        Unit
+    }
     var selectedTab by rememberSaveable { mutableStateOf(MobileTab.HOME.name) }
     var moreScreen by rememberSaveable { mutableStateOf<String?>(null) }
     var profileOpen by remember { mutableStateOf(false) }
@@ -58,7 +67,7 @@ fun SafeLabApp(isDarkTheme: Boolean, onThemeToggle: () -> Unit) {
         if (user == null) {
             IdentityAccessEntryScreen(language = language, isDarkTheme = isDarkTheme,
                 onThemeToggle = onThemeToggle,
-                onLanguageToggle = { language = if (language == "EN") "ES" else "EN" },
+                onLanguageToggle = toggleLanguage,
                 onAuthenticated = { logged ->
                     user = logged
                     UserProfilesRepository.ensureFor(logged)
@@ -158,7 +167,6 @@ fun SafeLabApp(isDarkTheme: Boolean, onThemeToggle: () -> Unit) {
                 LocalIdentityAccessRepository().isEmailAvailable(profile.userId, email)
             }
         }
-        val toggleLanguage = { language = if (language == "EN") "ES" else "EN" }
 
         if (isPlatformAdmin && !profileOpen && !platformBillingOpen) {
             PlatformAdminEntryScreen(actor, language, isDarkTheme, toggleLanguage, onThemeToggle,

@@ -279,6 +279,7 @@ fun RecordCollectionScreen(
                 type = "text/csv"; putExtra(Intent.EXTRA_TEXT, content)
             }, tr(language, "Export CSV", "Exportar CSV")))
         }) { Text(tr(language, "Export CSV", "Exportar CSV")) }
+        if (!compact && collection == "assets") SaveEquipmentCsvButton(filtered, language)
     }
     RecordDetailDialog(collection, selectedLatest, language) { selected = null }
     if (editing != null) RecordCrudEditor(editing!!, collection, actor, language) { editing = null }
@@ -404,6 +405,7 @@ private fun localizedFieldLabel(key: String, language: String): String {
 /** Destructive navigation action: always red, in light and dark themes. */
 @Composable
 fun SignOutCard(language: String, onClick: () -> Unit) {
+    pe.edu.upc.safelab.boundedcontext.identityaccess.presentation.screens.TermsAndConditionsButton(language)
     Surface(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         shape = RoundedCornerShape(17.dp),

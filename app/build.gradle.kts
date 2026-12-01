@@ -12,15 +12,18 @@ android {
         applicationId = "pe.edu.upc.safelab"
         minSdk = 28
         targetSdk = 35
-        versionCode = 4
-        versionName = "2.5.3"
+        versionCode = 5
+        versionName = "2.5.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    val debugApiUrl = providers.gradleProperty("safelabApiUrl").orElse("https://safelab-platform-api.onrender.com/api/v1").get()
+    require(debugApiUrl.matches(Regex("https?://[A-Za-z0-9.:/_-]+"))) { "Invalid safelabApiUrl" }
+
     buildTypes {
         debug {
-            buildConfigField("String", "API_BASE_URL", "\"https://safelab-platform-api.onrender.com/api/v1\"")
+            buildConfigField("String", "API_BASE_URL", "\"$debugApiUrl\"")
             buildConfigField("boolean", "USE_LOCAL_MOCKS", "false")
         }
         release {

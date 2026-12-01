@@ -1,7 +1,6 @@
 package pe.edu.upc.safelab
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import pe.edu.upc.safelab.shared.domain.model.AppModule
 import pe.edu.upc.safelab.shared.domain.model.MobileTab
@@ -18,10 +17,23 @@ class MobileNavigationTest {
             MobileTab.entries.map { it.label("ES") })
     }
 
-    @Test fun `all seven original operational modules remain present`() {
-        assertEquals(7, AppModule.entries.count { it != AppModule.IDENTITY_ACCESS })
-        assertTrue(AppModule.entries.contains(AppModule.MONITORING_ORGANIZATION))
-        assertTrue(AppModule.entries.contains(AppModule.REPORTING_COMPLIANCE))
-        assertTrue(AppModule.entries.contains(AppModule.AUDIT_TRACEABILITY))
+    @Test fun `all nine operational modules remain present`() {
+        val expectedModules = setOf(
+            AppModule.DASHBOARD_OVERVIEW,
+            AppModule.MONITORING_ORGANIZATION,
+            AppModule.SENSOR_MONITORING,
+            AppModule.ALERTS_INCIDENTS,
+            AppModule.EQUIPMENT_MAINTENANCE,
+            AppModule.REPORTING_COMPLIANCE,
+            AppModule.ENVIRONMENTAL_COMPLIANCE,
+            AppModule.REMOTE_ACTUATION,
+            AppModule.AUDIT_TRACEABILITY
+        )
+
+        val actualModules = AppModule.entries
+            .filter { it != AppModule.IDENTITY_ACCESS }
+            .toSet()
+
+        assertEquals(expectedModules, actualModules)
     }
 }
