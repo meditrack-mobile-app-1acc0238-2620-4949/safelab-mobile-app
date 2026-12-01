@@ -6,6 +6,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import pe.edu.upc.safelab.boundedcontext.identityaccess.data.remote.EmailDomainService
 import org.json.JSONObject
 import pe.edu.upc.safelab.shared.infrastructure.http.SafeLabApi
 import androidx.compose.ui.Modifier
@@ -42,6 +44,7 @@ fun RegisterScreen(
     var password by remember { mutableStateOf("") }
     var confirmation by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
+    var termsAccepted by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var assignedUsername by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -86,6 +89,7 @@ fun RegisterScreen(
                     }
                     Field(corporateEmail, { corporateEmail = it.trim() },
                         tr(language, "Corporate verification email", "Correo de verificación empresarial"), KeyboardType.Email)
+                    CorporateEmailDomainCheck(corporateEmail, language)
                 } else {
                     Text(tr(language, "Invitation details", "Datos de la invitación"), fontWeight = FontWeight.Bold)
                     Field(invitation, { invitation = it.uppercase().trim() },
@@ -121,6 +125,11 @@ fun RegisterScreen(
                 Text(tr(language, "10+ characters, including a letter, a number and one of @ % & $.",
                     "10 o más caracteres: una letra, un número y uno de @ % & $."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TermsAndConditionsButton(language)
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Checkbox(checked = termsAccepted, onCheckedChange = { termsAccepted = it }, enabled = !saving)
+                    Text(tr(language, "I accept the Terms and Conditions", "Acepto los Términos y condiciones"))
+                }
                 if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.error)
                 Button(onClick = {
                     message = ""
@@ -129,6 +138,7 @@ fun RegisterScreen(
                     val passwordRegex = Regex("^(?=.*[A-Za-z])(?=.*[0-9])(?=.*[@%&$])[A-Za-z0-9@%&$]{10,}$")
                     val emailToCheck = if (type == "company") email else "invited@safelab.test"
                     when {
+                        !termsAccepted -> message = tr(language, "Accept the Terms and Conditions.", "Acepta los Términos y condiciones.")
                         !names.matches(first.trim()) || !names.matches(last.trim()) ->
                             message = tr(language, "Enter valid names (letters only).", "Ingresa nombres válidos (solo letras).")
                         phone.length !in 9..15 -> message = tr(language, "Invalid phone number.", "Número de celular inválido.")
@@ -151,7 +161,7 @@ fun RegisterScreen(
                                         val path = if (type == "company") "/auth/register/company" else "/auth/register/invitation"
                                         val body = JSONObject().apply {
                                             put("firstName", first.trim()); put("lastName", last.trim()); put("phone", phone)
-                                            put("password", password)
+                                            put("password", password); put("termsAccepted", true); put("termsVersion", TERMS_VERSION)
                                             if (type == "company") {
                                                 put("companyName", company.trim());put("ruc",ruc);put("segment",segment)
                                                 put("corporateEmail",corporateEmail);put("email",email)
@@ -192,4 +202,42 @@ private fun Field(value: String, onChange: (String) -> Unit, label: String, keyb
     OutlinedTextField(value = value, onValueChange = onChange, modifier = Modifier.fillMaxWidth(),
         label = { Text(label) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = keyboard),
         shape = RoundedCornerShape(14.dp))
+}
+
+
+@Composable
+private fun CorporateEmailDomainCheck(email: String, language: String) {
+    var result by remember(email) { mutableStateOf<EmailDomainService.Result?>(null) }
+    var checking by remember(email) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    OutlinedButton(
+        enabled = !checking && email.isNotBlank(),
+        modifier = Modifier.fillMaxWidth(),
+        onClick = {
+            checking = true
+            result = null
+            scope.launch {
+                try { result = EmailDomainService.check(email) }
+                catch (cancelled: CancellationException) { throw cancelled }
+                catch (_: Exception) { result = EmailDomainService.Result.UNAVAILABLE }
+                finally { checking = false }
+            }
+        }
+    ) { Text(if (checking) tr(language, "Checking domain…", "Consultando dominio…")
+        else tr(language, "Check email domain", "Comprobar dominio del correo")) }
+    val message = when (result) {
+        EmailDomainService.Result.MAIL_EXCHANGE_FOUND -> tr(language, "Mail exchange found (MX).", "Servidor de correo encontrado (MX).")
+        EmailDomainService.Result.DOMAIN_NOT_FOUND -> tr(language, "Domain does not exist (DNS).", "El dominio no existe (DNS).")
+        EmailDomainService.Result.NULL_MX -> tr(language, "Domain declares it does not accept email.", "El dominio declara que no recibe correo.")
+        EmailDomainService.Result.NO_MX_FOUND -> tr(language, "No MX record found. Email delivery is unconfirmed.", "No se encontró un registro MX. La recepción de correo no está confirmada.")
+        EmailDomainService.Result.UNAVAILABLE -> tr(language, "DNS service unavailable. Try again.", "Servicio DNS no disponible. Reintenta.")
+        EmailDomainService.Result.INVALID -> tr(language, "Enter a valid email address.", "Ingresa un correo válido.")
+        null -> null
+    }
+    if (message != null) Text(message, style = MaterialTheme.typography.bodySmall,
+        color = if (result == EmailDomainService.Result.MAIL_EXCHANGE_FOUND) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(tr(language, "Google Public DNS checks only the domain, not mailbox ownership.",
+        "Google Public DNS comprueba solo el dominio, no la titularidad del correo."),
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

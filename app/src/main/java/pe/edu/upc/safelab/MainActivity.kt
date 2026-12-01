@@ -16,13 +16,17 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         MultiTenantStore.initialize(applicationContext)
 
+        val preferences = getSharedPreferences("safelab_ui_preferences", MODE_PRIVATE)
         setContent {
-            var darkTheme by rememberSaveable { mutableStateOf(false) }
+            var darkTheme by rememberSaveable { mutableStateOf(preferences.getBoolean("dark_theme", false)) }
 
             SafeLabTheme(darkTheme = darkTheme) {
                 SafeLabApp(
                     isDarkTheme = darkTheme,
-                    onThemeToggle = { darkTheme = !darkTheme }
+                    onThemeToggle = {
+                        darkTheme = !darkTheme
+                        preferences.edit().putBoolean("dark_theme", darkTheme).apply()
+                    }
                 )
             }
         }

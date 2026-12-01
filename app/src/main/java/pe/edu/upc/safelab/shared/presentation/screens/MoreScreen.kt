@@ -162,6 +162,7 @@ fun MoreScreen(
                 }
             }
         }
+        item { pe.edu.upc.safelab.boundedcontext.identityaccess.presentation.screens.TermsAndConditionsButton(language) }
         item { Spacer(Modifier.size(4.dp)) }
     }
 }
